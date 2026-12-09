@@ -8,13 +8,15 @@ import dev.ell.pillora.water.WaterDao
 import dev.ell.pillora.water.WaterEntry
 
 @Database(
-    entities = [Medicine::class, WaterEntry::class],
-    version = 2,
+    entities = [Medicine::class, DoseRecord::class, FamilyProfile::class, WaterEntry::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class PilloraDatabase : RoomDatabase() {
 
     abstract fun medicineDao(): MedicineDao
+    abstract fun doseRecordDao(): DoseRecordDao
+    abstract fun familyProfileDao(): FamilyProfileDao
     abstract fun waterDao(): WaterDao
 
     companion object {
@@ -24,7 +26,6 @@ abstract class PilloraDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): PilloraDatabase {
             return INSTANCE ?: synchronized(this) {
-
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     PilloraDatabase::class.java,

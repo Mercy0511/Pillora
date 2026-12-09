@@ -29,6 +29,12 @@ interface MedicineDao {
     @Query("SELECT * FROM medicines WHERE isActive = 1 ORDER BY createdAt DESC")
     fun getActiveMedicines(): Flow<List<Medicine>>
 
+    @Query("SELECT * FROM medicines WHERE profileId = :profileId ORDER BY createdAt DESC")
+    fun getMedicinesByProfile(profileId: Int): Flow<List<Medicine>>
+
+    @Query("SELECT * FROM medicines WHERE profileId = :profileId AND isActive = 1 ORDER BY createdAt DESC")
+    fun getActiveMedicinesByProfile(profileId: Int): Flow<List<Medicine>>
+
     @Query("UPDATE medicines SET isActive = :active WHERE id = :medicineId")
     suspend fun updateMedicineStatus(
         medicineId: Int,

@@ -1,4 +1,3 @@
-
 package dev.ell.pillora.notifications
 
 import android.Manifest
@@ -8,12 +7,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.ell.pillora.R
+import dev.ell.pillora.preferences.PilloraPreferences
 
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -26,56 +27,66 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (!PilloraPreferences.isRemindersEnabled(context)) {
+            Log.d("PilloraReminder", "Reminders master switch is disabled")
+            return
+        }
 
-        val medicineId =
-            intent.getIntExtra(EXTRA_MEDICINE_ID, -1)
-
-        val medicineName =
-            intent.getStringExtra(EXTRA_MEDICINE_NAME)
-                ?: "Your medicine"
-
-        val dosage =
-            intent.getStringExtra(EXTRA_MEDICINE_DOSAGE)
-                ?: ""
+        val medicineId = intent.getIntExtra(EXTRA_MEDICINE_ID, -1)
+        val medicineName = intent.getStringExtra(EXTRA_MEDICINE_NAME) ?: "Your medicine"
+        val dosage = intent.getStringExtra(EXTRA_MEDICINE_DOSAGE) ?: ""
 
         if (medicineId <= 0) {
             Log.e("PilloraReminder", "Invalid medicine ID")
             return
         }
 
-        // Create notification channel on Android 8.0 and above
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val soundEnabled = PilloraPreferences.isSoundEnabled(context)
+        val vibrationEnabled = PilloraPreferences.isVibrationEnabled(context)
+        val soundUri = PilloraPreferences.getSelectedSoundUri(context)
 
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Medicine Reminders",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Pillora medicine reminder notifications"
+        // Create or update notification channel
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Medicine Reminders",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Pillora medicine reminder notifications"
+            enableVibration(vibrationEnabled)
+            if (vibrationEnabled) {
+                vibrationPattern = longArrayOf(0, 500, 200, 500)
             }
-
-            val manager =
-                context.getSystemService(
-                    Context.NOTIFICATION_SERVICE
-                ) as NotificationManager
-
-            manager.createNotificationChannel(channel)
+            if (soundEnabled && soundUri != null) {
+                setSound(
+                    soundUri,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+            } else {
+                setSound(null, null)
+            }
         }
+
+        manager.createNotificationChannel(channel)
 
         // Check notification permission on Android 13+
         if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) &&
+            (ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED)
         ) {
             Log.d("PilloraReminder", "Notification permission not granted")
             return
         }
 
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            Log.d("PilloraReminder", "Notifications are disabled")
+            Log.d("PilloraReminder", "Notifications are disabled in system settings")
             return
         }
 
@@ -85,25 +96,29 @@ class ReminderReceiver : BroadcastReceiver() {
             "It's time to take $medicineName."
         }
 
-        val notification = NotificationCompat.Builder(
-            context,
-            CHANNEL_ID
-        )
+        val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("💊 Medicine Reminder")
             .setContentText(message)
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(message)
-            )
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .build()
+
+        if (soundEnabled && soundUri != null) {
+            notificationBuilder.setSound(soundUri)
+        } else {
+            notificationBuilder.setSound(null)
+        }
+
+        if (vibrationEnabled) {
+            notificationBuilder.setVibrate(longArrayOf(0, 500, 200, 500))
+        } else {
+            notificationBuilder.setVibrate(longArrayOf(0))
+        }
 
         try {
             NotificationManagerCompat.from(context)
-                .notify(medicineId, notification)
-
+                .notify(medicineId, notificationBuilder.build())
         } catch (e: SecurityException) {
             Log.e("PilloraReminder", "Unable to show notification", e)
         }
