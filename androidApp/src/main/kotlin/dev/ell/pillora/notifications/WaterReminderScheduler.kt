@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import java.util.Calendar
 
 object WaterReminderScheduler {
@@ -120,21 +121,34 @@ object WaterReminderScheduler {
             Context.ALARM_SERVICE,
         ) as AlarmManager
 
-        if (
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
-            !alarmManager.canScheduleExactAlarms()
-        ) {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                pendingIntent,
-            )
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                pendingIntent,
-            )
+        try {
+            if (
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
+                !alarmManager.canScheduleExactAlarms()
+            ) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent,
+                )
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent,
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("PilloraWaterAlarm", "Fallback water alarm scheduling", e)
+            try {
+                alarmManager.set(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent,
+                )
+            } catch (ex: Exception) {
+                Log.e("PilloraWaterAlarm", "Unable to schedule water alarm", ex)
+            }
         }
     }
 

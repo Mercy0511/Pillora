@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import dev.ell.pillora.data.Medicine
 import dev.ell.pillora.preferences.PilloraPreferences
 import java.text.SimpleDateFormat
@@ -51,24 +52,36 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val alarmManager =
-            context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-        if (
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
-            !alarmManager.canScheduleExactAlarms()
-        ) {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                pendingIntent,
-            )
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                pendingIntent,
-            )
+        try {
+            if (
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
+                !alarmManager.canScheduleExactAlarms()
+            ) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent,
+                )
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent,
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("PilloraAlarm", "Fallback alarm scheduling due to permission restriction", e)
+            try {
+                alarmManager.set(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent,
+                )
+            } catch (ex: Exception) {
+                Log.e("PilloraAlarm", "Unable to schedule alarm", ex)
+            }
         }
     }
 
@@ -98,17 +111,26 @@ object ReminderScheduler {
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-        if (
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
-            !alarmManager.canScheduleExactAlarms()
-        ) {
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                snoozeTimeMillis,
-                pendingIntent,
-            )
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
+        try {
+            if (
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
+                !alarmManager.canScheduleExactAlarms()
+            ) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    snoozeTimeMillis,
+                    pendingIntent,
+                )
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    snoozeTimeMillis,
+                    pendingIntent,
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("PilloraAlarm", "Fallback snooze scheduling", e)
+            alarmManager.set(
                 AlarmManager.RTC_WAKEUP,
                 snoozeTimeMillis,
                 pendingIntent,
@@ -132,9 +154,7 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val alarmManager =
-            context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(pendingIntent)
     }
 

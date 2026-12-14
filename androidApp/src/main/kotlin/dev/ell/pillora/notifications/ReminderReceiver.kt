@@ -3,6 +3,7 @@ package dev.ell.pillora.notifications
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import dev.ell.pillora.MainActivity
 import dev.ell.pillora.R
 import dev.ell.pillora.preferences.PilloraPreferences
 
@@ -45,7 +47,6 @@ class ReminderReceiver : BroadcastReceiver() {
         val vibrationEnabled = PilloraPreferences.isVibrationEnabled(context)
         val soundUri = PilloraPreferences.getSelectedSoundUri(context)
 
-        // Create or update notification channel
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val channel = NotificationChannel(
@@ -73,7 +74,6 @@ class ReminderReceiver : BroadcastReceiver() {
 
         manager.createNotificationChannel(channel)
 
-        // Check notification permission on Android 13+
         if (
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) &&
             (ContextCompat.checkSelfPermission(
@@ -90,6 +90,16 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
 
+        val contentIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            medicineId,
+            contentIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val message = if (dosage.isNotBlank()) {
             "It's time to take $medicineName. Dosage: $dosage"
         } else {
@@ -98,10 +108,11 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("💊 Medicine Reminder")
+            .setContentTitle("Medicine Reminder")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
 
         if (soundEnabled && soundUri != null) {

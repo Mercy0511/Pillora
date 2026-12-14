@@ -31,7 +31,7 @@ abstract class PilloraDatabase : RoomDatabase() {
                     PilloraDatabase::class.java,
                     "pillora_database",
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .fallbackToDestructiveMigration(dropAllTables = false)
                     .build()
 
                 INSTANCE = instance
